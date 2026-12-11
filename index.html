@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Calculadora de canales: del inventario parado al capital liberado</title>
+<meta name="claude:search" content="Calculadora interactiva de inventario para decidir qué canal de venta conviene más. Se ingresan dos grupos de repuestos sin rotación, sus costos, la ganancia por unidad en dos canales, la capacidad de cada canal y una regla de salida mínima. Calcula con programación lineal el reparto de mayor ganancia, el capital liberado y lo que cuesta la regla. Incluye casos de ejemplo.">
+<style>
+:root{
+  box-sizing:border-box;
+  padding-top:env(safe-area-inset-top,0px);
+  padding-bottom:env(safe-area-inset-bottom,0px);
+  --bg:#F5F6F8;--card:#FFFFFF;--ink:#1F2A44;--mute:#5A6478;--line:#D5DAE5;
+  --accent:#2B4C8C;--accent-ink:#FFFFFF;--soft:#E6ECF8;--ok:#1E7D4F;--bad:#B3261E;--bar:#9DB8E8;
+}
+@media (prefers-color-scheme:dark){
+  :root:not([data-theme="light"]){
+    --bg:#121829;--card:#1C2640;--ink:#F2F4F8;--mute:#A9B3C9;--line:#34405F;
+    --accent:#9DB8E8;--accent-ink:#121829;--soft:#26335A;--ok:#6FD3A0;--bad:#FF8A80;--bar:#5E7FC2;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#121829;--card:#1C2640;--ink:#F2F4F8;--mute:#A9B3C9;--line:#34405F;
+  --accent:#9DB8E8;--accent-ink:#121829;--soft:#26335A;--ok:#6FD3A0;--bad:#FF8A80;--bar:#5E7FC2;
+}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*,*::before,*::after{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;line-height:1.45;font-size:16px}
+header{background:linear-gradient(135deg,#1F2A44,#2B4C8C);color:#F5F6F8;padding:20px 16px 24px}
+.wrap{max-width:1040px;margin:0 auto}
+.top{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-size:13px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:#CFDBF5}
+header h1{font-size:30px;line-height:1.15;margin:14px 0 8px}
+header p{margin:0;color:#D5DEF2;max-width:760px}
+.badge{display:inline-block;margin-top:14px;padding:8px 16px;border:2px solid #A9C1F0;border-radius:999px;font-weight:700;font-size:15px;color:#F5F6F8}
+main{max-width:1040px;margin:0 auto;padding:16px 16px 40px}
+h2{font-size:20px;margin:0 0 6px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:16px;margin:16px 0}
+.mute{color:var(--mute);font-size:14px}
+.presets{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.btn{min-height:44px;padding:8px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink);font-size:15px;font-weight:600;cursor:pointer}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+fieldset{border:1px solid var(--line);border-radius:12px;padding:12px;margin:0;min-width:0}
+legend{font-weight:700;padding:0 6px}
+label{display:block;font-size:14px;font-weight:600;margin:10px 0 4px;color:var(--mute)}
+input[type=text],input[type=number]{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--ink);font-size:16px}
+.check{display:flex;gap:10px;align-items:center;margin-top:14px;background:var(--soft);border-radius:10px;padding:10px 12px}
+.check input{width:22px;height:22px;flex:none}
+.check label{margin:0;color:var(--ink);font-size:15px}
+.reco{background:var(--soft);border-left:5px solid var(--accent);border-radius:10px;padding:14px;margin:12px 0}
+.reco.bad{border-left-color:var(--bad)}
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}
+@media (max-width:820px){.kpis{grid-template-columns:repeat(2,1fr)}}
+.kpi{border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi .l{font-size:12px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.kpi .v{font-size:28px;font-weight:700;color:var(--accent);line-height:1.15}
+.kpi .s{font-size:13px;color:var(--mute)}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:15px;min-width:640px}
+th,td{padding:9px 8px;text-align:right;border-bottom:1px solid var(--line)}
+th:first-child,td:first-child{text-align:left}
+th{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+tr.tot td{font-weight:700;background:var(--soft)}
+.bars{display:grid;gap:10px;margin-top:12px}
+.bar .top2{display:flex;justify-content:space-between;font-size:14px;margin-bottom:3px}
+.track{height:12px;border-radius:8px;background:var(--soft);overflow:hidden}
+.track>span{display:block;height:100%;background:var(--bar);transition:width .2s}
+.note{border-left:4px solid var(--accent);padding-left:12px;margin:10px 0}
+footer{max-width:1040px;margin:0 auto;padding:0 16px 30px;color:var(--mute);font-size:13px}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <div class="top"><span>Participante: Franelbis Romero</span><span>Perspectiva gerencial · Calculadora de canales</span></div>
+    <h1>Del inventario parado al capital liberado</h1>
+    <p>Ingresa tu inventario sin rotación, sus costos y tus dos canales de venta, y descubre cuál reparto conviene más.</p>
+    <span class="badge">Técnica aplicada: programación lineal</span>
+  </div>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="h1">
+    <h2 id="h1">1. Datos de tu inventario y de tus canales</h2>
+    <p class="mute">Empieza con el caso base de repuestos automotrices o escribe tus propios números y nombres. Todos los datos de ejemplo son simulados.</p>
+    <div class="presets">
+      <button type="button" class="btn primary" data-preset="base">Cargar caso base (180 und. · regla 90)</button>
+      <button type="button" class="btn" data-preset="sinregla">Caso sin regla mínima</button>
+      <button type="button" class="btn" data-preset="critico">Ejemplo de almacén crítico</button>
+      <button type="button" class="btn" data-preset="limpiar">Limpiar todo</button>
+    </div>
+    <div class="grid">
+      <fieldset>
+        <legend>Grupo 1 (prioridad: el más antiguo)</legend>
+        <label for="n1">Nombre del grupo</label><input type="text" id="n1">
+        <label for="u1">Unidades disponibles</label><input type="number" id="u1" min="0" step="any" inputmode="decimal">
+        <label for="c1">Costo unitario ($)</label><input type="number" id="c1" min="0" step="any" inputmode="decimal">
+        <label for="a1">Ganancia unitaria en el canal A ($)</label><input type="number" id="a1" step="any" inputmode="decimal">
+        <label for="b1">Ganancia unitaria en el canal B ($)</label><input type="number" id="b1" step="any" inputmode="decimal">
+      </fieldset>
+      <fieldset>
+        <legend>Grupo 2 (rotación / vigencia)</legend>
+        <label for="n2">Nombre del grupo</label><input type="text" id="n2">
+        <label for="u2">Unidades disponibles</label><input type="number" id="u2" min="0" step="any" inputmode="decimal">
+        <label for="c2">Costo unitario ($)</label><input type="number" id="c2" min="0" step="any" inputmode="decimal">
+        <label for="a2">Ganancia unitaria en el canal A ($)</label><input type="number" id="a2" step="any" inputmode="decimal">
+        <label for="b2">Ganancia unitaria en el canal B ($)</label><input type="number" id="b2" step="any" inputmode="decimal">
+      </fieldset>
+      <fieldset>
+        <legend>Canales y regla de salida</legend>
+        <label for="nA">Nombre del canal A (mayor margen)</label><input type="text" id="nA">
+        <label for="capA">Capacidad máxima del canal A (und.)</label><input type="number" id="capA" min="0" step="any" inputmode="decimal">
+        <label for="nB">Nombre del canal B (salida rápida)</label><input type="text" id="nB">
+        <label for="capB">Capacidad máxima del canal B (und.)</label><input type="number" id="capB" min="0" step="any" inputmode="decimal">
+        <label for="minOut">Salida mínima exigida para el grupo 1 (und.)</label><input type="number" id="minOut" min="0" step="any" inputmode="decimal">
+        <div class="check"><input type="checkbox" id="rule"><label for="rule">Aplicar la regla de salida mínima del grupo 1</label></div>
+      </fieldset>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="h2r" aria-live="polite">
+    <h2 id="h2r">2. Recomendación de canal y resultados</h2>
+    <div class="reco" id="reco"></div>
+    <div class="kpis" id="kpis"></div>
+    <div class="scroll"><table id="tbl"></table></div>
+    <div class="bars" id="bars"></div>
+    <div class="note" id="rulecost"></div>
+  </section>
+
+  <section class="card" aria-labelledby="h3">
+    <h2 id="h3">3. Cómo decide la calculadora</h2>
+    <p>Usa <b>programación lineal</b>: busca, entre todos los repartos posibles, el de mayor ganancia sin pasar del stock de cada grupo, sin pasar de la capacidad de cada canal y cumpliendo la regla de salida.</p>
+    <p class="mute">Elegir siempre el canal que más deja por unidad no basta: como los canales tienen capacidad limitada, la técnica decide qué grupo ocupa cada lugar para que el total sea el mayor posible.</p>
+  </section>
+</main>
+<footer>Proyecto: del inventario parado al capital liberado · Participante: Franelbis Romero · Herramienta de apoyo gerencial para una estimación rápida de asignación entre dos canales. Datos de ejemplo simulados. Lo que quede sin vender puede evaluarse para el siguiente ciclo, devolución o donación según la política interna.</footer>
+
+<script>
+(function(){
+  // SOLVER-START
+  function solve4(A,b){
+    var n=4,M=[],i,j,k;
+    for(i=0;i<n;i++){M.push(A[i].slice());M[i].push(b[i])}
+    for(i=0;i<n;i++){
+      var p=i;
+      for(k=i+1;k<n;k++){if(Math.abs(M[k][i])>Math.abs(M[p][i]))p=k}
+      if(Math.abs(M[p][i])<1e-9)return null;
+      var t=M[i];M[i]=M[p];M[p]=t;
+      for(k=i+1;k<n;k++){
+        var f=M[k][i]/M[i][i];
+        for(j=i;j<=n;j++){M[k][j]-=f*M[i][j]}
+      }
+    }
+    var x=[0,0,0,0];
+    for(i=n-1;i>=0;i--){
+      var s=M[i][n];
+      for(j=i+1;j<n;j++){s-=M[i][j]*x[j]}
+      x[i]=s/M[i][i];
+    }
+    return x;
+  }
+  function solveLP(U1,U2,cA,cB,minOut,pr){
+    if(minOut>U1+1e-9||minOut>cA+cB+1e-9)return null;
+    var rows=[
+      {a:[1,1,0,0],b:U1},{a:[0,0,1,1],b:U2},{a:[1,0,1,0],b:cA},{a:[0,1,0,1],b:cB},
+      {a:[-1,0,0,0],b:0},{a:[0,-1,0,0],b:0},{a:[0,0,-1,0],b:0},{a:[0,0,0,-1],b:0}
+    ];
+    if(minOut>0)rows.push({a:[-1,-1,0,0],b:-minOut});
+    function feasible(x){
+      for(var r=0;r<rows.length;r++){
+        var d=0;for(var c=0;c<4;c++)d+=rows[r].a[c]*x[c];
+        if(d>rows[r].b+1e-6)return false;
+      }
+      return true;
+    }
+    function obj(x){return pr[0]*x[0]+pr[1]*x[1]+pr[2]*x[2]+pr[3]*x[3]}
+    var best=null,n=rows.length,i,j,k,l;
+    for(i=0;i<n;i++)for(j=i+1;j<n;j++)for(k=j+1;k<n;k++)for(l=k+1;l<n;l++){
+      var x=solve4([rows[i].a,rows[j].a,rows[k].a,rows[l].a],[rows[i].b,rows[j].b,rows[k].b,rows[l].b]);
+      if(!x||!feasible(x))continue;
+      var v=obj(x);
+      if(best===null||v>best.v+1e-9)best={x:x,v:v};
+    }
+    if(best===null)return null;
+    var xr=best.x.map(function(q){q=Math.round(q*1e6)/1e6;return q===0?0:q});
+    var xi=xr.map(function(q){return Math.round(q)});
+    if(feasible(xi))xr=xi;
+    return {x:xr,profit:obj(xr)};
+  }
+  // SOLVER-END
+
+  function $(id){return document.getElementById(id)}
+  function num(id){var v=parseFloat($(id).value);return isFinite(v)&&v>=0?v:0}
+  function sig(id){var v=parseFloat($(id).value);return isFinite(v)?v:0}
+  function esc(s){return String(s).replace(/[&<>"]/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]})}
+  function fmt(n){
+    var r=Math.round(n*100)/100,neg=r<0,s=String(Math.abs(r)),p=s.split('.');
+    p[0]=p[0].replace(/\B(?=(\d{3})+(?!\d))/g,'.');
+    return (neg?'-':'')+p.join(',');
+  }
+  function money(n){return (n<0?'-$':'$')+fmt(Math.abs(n))}
+  function und(n){return fmt(n)+' und.'}
+
+  var PRESETS={
+    base:{n1:'Repuestos antiguos',u1:100,c1:20,a1:4,b1:2,n2:'Repuestos recientes',u2:80,c2:30,a2:12,b2:8,nA:'Talleres',capA:90,nB:'Remate en línea',capB:70,minOut:90,rule:true},
+    sinregla:{n1:'Repuestos antiguos',u1:100,c1:20,a1:4,b1:2,n2:'Repuestos recientes',u2:80,c2:30,a2:12,b2:8,nA:'Talleres',capA:90,nB:'Remate en línea',capB:70,minOut:90,rule:false},
+    critico:{n1:'Repuestos antiguos',u1:200,c1:15,a1:3,b1:1,n2:'Repuestos recientes',u2:120,c2:40,a2:15,b2:9,nA:'Talleres',capA:150,nB:'Remate en línea',capB:100,minOut:150,rule:true},
+    limpiar:{n1:'',u1:'',c1:'',a1:'',b1:'',n2:'',u2:'',c2:'',a2:'',b2:'',nA:'',capA:'',nB:'',capB:'',minOut:'',rule:false}
+  };
+  var IDS=['n1','u1','c1','a1','b1','n2','u2','c2','a2','b2','nA','capA','nB','capB','minOut'];
+  function load(name){
+    var p=PRESETS[name];
+    IDS.forEach(function(id){$(id).value=p[id]});
+    $('rule').checked=p.rule;
+    render();
+  }
+
+  function render(){
+    var n1=$('n1').value.trim()||'Grupo 1',n2=$('n2').value.trim()||'Grupo 2';
+    var nA=$('nA').value.trim()||'Canal A',nB=$('nB').value.trim()||'Canal B';
+    var U1=num('u1'),U2=num('u2'),c1=num('c1'),c2=num('c2');
+    var pr=[sig('a1'),sig('b1'),sig('a2'),sig('b2')];
+    var cA=num('capA'),cB=num('capB'),minRaw=num('minOut');
+    var ruleOn=$('rule').checked;
+    var minOut=ruleOn?minRaw:0;
+    var reco=$('reco'),kp=$('kpis'),tbl=$('tbl'),bars=$('bars'),rc=$('rulecost');
+    var immob=U1*c1+U2*c2;
+    if(U1+U2===0){
+      reco.className='reco';reco.textContent='Ingresa las unidades de tus grupos para ver la recomendación.';
+      kp.innerHTML='';tbl.innerHTML='';bars.innerHTML='';rc.innerHTML='';return;
+    }
+    var sol=solveLP(U1,U2,cA,cB,minOut,pr);
+    if(!sol){
+      reco.className='reco bad';
+      reco.textContent='Con estas capacidades no se puede cumplir la salida mínima de '+n1+' ('+fmt(minOut)+' und.). Sube la capacidad de algún canal, baja la regla o revisa las unidades.';
+      kp.innerHTML='';tbl.innerHTML='';bars.innerHTML='';rc.innerHTML='';return;
+    }
+    var x=sol.x,s1=x[0]+x[1],s2=x[2]+x[3],tA=x[0]+x[2],tB=x[1]+x[3];
+    var cap=s1*c1+s2*c2,pct=immob>0?Math.round(cap/immob*100):0;
+    var best1=pr[0]>=pr[1]?nA:nB,best2=pr[2]>=pr[3]?nA:nB;
+    reco.className='reco';
+    reco.innerHTML='<b>Recomendación: combinar '+esc(nA)+' y '+esc(nB)+' con el reparto que da la mayor ganancia.</b><br>'+
+      'De <b>'+esc(n1)+'</b>, envía '+und(x[0])+' a '+esc(nA)+' y '+und(x[1])+' a '+esc(nB)+'. De <b>'+esc(n2)+'</b>, envía '+und(x[2])+' a '+esc(nA)+' y '+und(x[3])+' a '+esc(nB)+'. '+
+      'Con ello liberas <b>'+money(cap)+'</b> ('+pct+'% del capital inmovilizado) y obtienes <b>'+money(sol.profit)+'</b> de ganancia'+(ruleOn&&minOut>0?', cumpliendo la salida mínima de '+fmt(minOut)+' und. de '+esc(n1):'')+'.';
+    kp.innerHTML=
+      '<div class="kpi"><div class="l">Ganancia estimada</div><div class="v">'+money(sol.profit)+'</div><div class="s">Margen total por venta</div></div>'+
+      '<div class="kpi"><div class="l">Capital liberado (a costo)</div><div class="v">'+money(cap)+'</div><div class="s">'+pct+'% de '+money(immob)+' inmovilizados</div></div>'+
+      '<div class="kpi"><div class="l">Unidades que salen</div><div class="v">'+fmt(s1+s2)+'</div><div class="s">'+fmt(U1+U2-s1-s2)+' und. quedan sin vender</div></div>'+
+      '<div class="kpi"><div class="l">Mejor canal por unidad</div><div class="v" style="font-size:18px">'+esc(n1)+': '+esc(best1)+'<br>'+esc(n2)+': '+esc(best2)+'</div><div class="s">Según ganancia unitaria</div></div>';
+    function row(name,best,ta,tb,u,c,p1,p2){
+      var out=ta+tb;
+      return '<tr><td>'+esc(name)+'</td><td>'+esc(best)+'</td><td>'+und(ta)+'</td><td>'+und(tb)+'</td><td>'+und(out)+'</td><td>'+und(u-out)+'</td><td>'+money(out*c)+'</td><td>'+money(ta*p1+tb*p2)+'</td></tr>';
+    }
+    tbl.innerHTML='<tr><th>Grupo</th><th>Mejor canal unitario</th><th>A '+esc(nA)+'</th><th>A '+esc(nB)+'</th><th>Total salen</th><th>Quedan</th><th>Capital liberado</th><th>Ganancia</th></tr>'+
+      row(n1,best1,x[0],x[1],U1,c1,pr[0],pr[1])+row(n2,best2,x[2],x[3],U2,c2,pr[2],pr[3])+
+      '<tr class="tot"><td>Total</td><td></td><td>'+und(tA)+'</td><td>'+und(tB)+'</td><td>'+und(s1+s2)+'</td><td>'+und(U1+U2-s1-s2)+'</td><td>'+money(cap)+'</td><td>'+money(sol.profit)+'</td></tr>';
+    function bar(name,used,capv){
+      var w=capv>0?Math.min(100,used/capv*100):0;
+      return '<div class="bar"><div class="top2"><span>'+esc(name)+'</span><b>'+fmt(used)+' de '+fmt(capv)+' und.</b></div><div class="track"><span style="width:'+w+'%"></span></div></div>';
+    }
+    bars.innerHTML=bar('Uso de '+nA,tA,cA)+bar('Uso de '+nB,tB,cB);
+    // costo de la regla
+    if(minRaw>0){
+      var withRule=solveLP(U1,U2,cA,cB,minRaw,pr),free=solveLP(U1,U2,cA,cB,0,pr);
+      if(withRule&&free){
+        var cost=free.profit-withRule.profit,extra=(withRule.x[0]+withRule.x[1])-(free.x[0]+free.x[1]);
+        rc.innerHTML='<b>Costo de la regla de salida ('+fmt(minRaw)+' und. de '+esc(n1)+'):</b> '+money(cost)+' de ganancia'+(extra>0?', a cambio de sacar '+und(extra)+' más de '+esc(n1)+' del almacén.':'.')+
+          ' Sin la regla ganarías '+money(free.profit)+'; con la regla, '+money(withRule.profit)+'.'+(ruleOn?'':' (Hoy la regla está desactivada.)');
+      }else{
+        rc.innerHTML='<b>Costo de la regla:</b> no se puede calcular porque la regla no se puede cumplir con las capacidades actuales.';
+      }
+    }else{rc.innerHTML='<b>Costo de la regla:</b> escribe una salida mínima para el grupo 1 y verás cuánto cuesta exigirla.'}
+  }
+
+  document.addEventListener('click',function(e){
+    var b=e.target.closest('button[data-preset]');
+    if(b)load(b.getAttribute('data-preset'));
+  });
+  IDS.concat(['rule']).forEach(function(id){
+    $(id).addEventListener('input',render);
+    $(id).addEventListener('change',render);
+  });
+  load('base');
+})();
+</script>
+</body>
+</html>
